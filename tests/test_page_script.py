@@ -339,11 +339,14 @@ class LiveViewTest(unittest.TestCase):
 
     # ---- the picture for the Telegram bot ----
 
-    def test_a_picture_of_today_is_the_answer_and_the_timeline_and_nothing_else(self):
+    def test_a_picture_of_today_is_the_timeline_and_nothing_else(self):
         html = self.draw(self.friday(), "2026-11-20T16:51", "&card=2026-11-20")
-        self.assertTrue(html.startswith('<section class="hero" data-state="booked"><p class="kicker">Last checked today at 1:47 PM</p>'))
-        self.assertIn("<h1>Booked until 8 PM</h1>", html)
-        self.assertIn("<h2>Today <span>Fri 20 Nov</span></h2>", html)
+        # No answer at the top: the line under the picture says it.
+        self.assertTrue(html.startswith('<section class="card"><h2>Today <span>Fri 20 Nov</span></h2>'))
+        self.assertNotIn("hero", html)
+        self.assertNotIn("Last checked", html)
+        self.assertNotIn("<h1>", html)
+        self.assertIn('<ul class="times"><li><span class="key booked"></span>Booked 4 to 8 PM</li></ul>', html)
         self.assertIn('<span class="now-line" style="left:70.36%" title="Now"></span>', html)
         self.assertNotIn("The week ahead", html)
         self.assertNotIn('class="stale"', html)
@@ -361,8 +364,8 @@ class LiveViewTest(unittest.TestCase):
     def test_a_picture_of_a_day_the_council_has_not_listed_says_so_in_plain_words(self):
         data = self.data(at(date(2026, 12, 2), 9))
         html = self.draw(data, "2026-12-02T16:00", "&card=2026-12-02")
-        self.assertIn("<h1>Probably free until 4:15 PM</h1>", html)
-        self.assertIn('<p class="source-row" data-sure="no">Usual pattern, not confirmed</p>', html)
+        self.assertIn('<div class="bar" data-sure="no" data-known="yes">', html)
+        self.assertIn('<ul class="times"><li><span class="key booked"></span>Usually booked 4:15 to 7:30 PM</li></ul>', html)
         self.assertNotIn("<a ", html)
         self.assertNotIn('class="why"', html)
 

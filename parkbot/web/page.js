@@ -179,22 +179,16 @@
     return '<p class="source-row" data-sure="' + from.sure + '">' + words + "</p>";
   }
 
-  // In a picture (see "A picture of the day" below) nothing can be pressed and
-  // the reader knows the rule, so the source is named only when it is a
-  // warning, in plain words.
-  function heroHtml(day, now, picture) {
+  function heroHtml(day, now) {
     var found = answer(day, now.minute);
-    var from = source(day);
     return (
       '<section class="hero" data-state="' + found.state + '">' +
       '<p class="kicker">' + esc(checkedText(now) || day.name) + "</p>" +
       "<h1>" + esc(found.title) + "</h1>" +
       (found.sub ? '<p class="sub">' + esc(found.sub) + "</p>" : "") +
-      (picture
-        ? (from && from.sure === "no" ? '<p class="source-row" data-sure="no">' + esc(from.text) + "</p>" : "")
-        : (found.rule ? '<p class="rule">' + esc(found.rule) + "</p>" : "") +
-          sourceHtml(day) +
-          (day.why ? '<p class="why">' + esc(day.why) + "</p>" : "")) +
+      (found.rule ? '<p class="rule">' + esc(found.rule) + "</p>" : "") +
+      sourceHtml(day) +
+      (day.why ? '<p class="why">' + esc(day.why) + "</p>" : "") +
       "</section>"
     );
   }
@@ -438,12 +432,13 @@
 
   // ---- A picture of the day, for the chat bot's alerts ----
   //
-  // With "card=" and a date in the address, the script draws only the answer
-  // and that day's timeline, for the daily check to photograph (picture.py):
-  // the bot sends the picture with its alert. "now=" is the time the alert is
-  // written for. A date after it is the next day, for an alert sent the
-  // evening before: that picture is the day's timeline alone, as there is no
-  // "now" in it for the answer at the top to speak of.
+  // With "card=" and a date in the address, the script draws only that day's
+  // timeline card, for the daily check to photograph (picture.py): the bot
+  // sends the picture with its alert. The answer at the top of the page is
+  // left out, as the line under the picture already says it. "now=" is the
+  // time the alert is written for, drawn as a line across today's timeline.
+  // A date after it is the next day, for an alert sent the evening before:
+  // that day is drawn whole, with no line.
 
   function cardDate() {
     var found = /[?&]card=(\d{4}-\d\d-\d\d)/.exec(window.location.search);
@@ -456,7 +451,7 @@
       if (one.date === date) day = one;
     });
     if (!day) return "";
-    if (date === now.date) return heroHtml(day, now, true) + todayHtml(day, now, true);
+    if (date === now.date) return todayHtml(day, now, true);
     return dayBefore(date) === now.date ? todayHtml(day, null, true) : "";
   }
 
