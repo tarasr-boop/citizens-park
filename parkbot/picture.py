@@ -1,11 +1,12 @@
-"""Pictures for the Telegram bot's alerts: the page's answer and timeline.
+"""Pictures for the Telegram bot's alerts: the page's timeline of the day.
 
 The alert is easier to take in at a glance with the page's timeline than in
 words alone. So after the page is built, each alert in ``telegram.json`` gets
-a picture of the top of the page as it looks at the moment the alert is
-written for: the answer ("Booked until 5 PM") and the day's timeline with the
-rain by the hour. An alert sent the evening before shows the whole of the
-next day.
+a picture of the page's "Today" card as it looks at the moment the alert is
+written for: the day's timeline, with a line at that moment, and the rain by
+the hour. The answer at the top of the page ("Booked until 5 PM") is left
+out, as the line under the picture says it. An alert sent the evening
+before shows the whole of the next day.
 
 The pictures are drawn by the page's own script and style (``page.js`` with
 ``card=`` in the address, see "A picture of the day" there), in a browser

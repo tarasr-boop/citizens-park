@@ -12,7 +12,7 @@ from html import escape
 
 from .config import Config
 from .status import DayPlan, free_windows, short_date
-from .timeparse import Slot, clock, span
+from .timeparse import Slot, clock, span, spans
 from .weather import LIKELY, Forecast, HourRain, best_window, outlook, total_mm
 
 _RAIN_ICONS = {"dry": "🌤", "slight": "🌦", "likely": "🌧", "unknown": "❔"}
@@ -150,32 +150,36 @@ def daily(plan: DayPlan, forecast: Forecast | None, now: datetime, config: Confi
 def caption(plan: DayPlan, now: datetime, config: Config, ahead: bool = False) -> str:
     """What the Telegram bot writes under an alert's picture, written at ``now``.
 
-    One line on the bookings, with the park's name, so that it shows in a
-    phone's notification ("🔴 Citizens Park oval booked until 8 PM"), and the
-    link to the page. The picture shows the rest. With ``ahead`` the line is
-    about the whole of ``plan``'s day, tomorrow.
+    One bold line on the bookings, which is what a phone's notification shows
+    ("Booked 11 AM to 5 PM"), and the link to the page. The picture shows the
+    rest. With ``ahead`` the line is about the whole of ``plan``'s day, tomorrow.
     """
-    return f"<b>{_text(_headline(plan, 0 if ahead else now.hour * 60 + now.minute, config.park_name, ahead))}</b>\n{page_link(config)}"
+    return f"<b>{_text(_headline(plan, 0 if ahead else now.hour * 60 + now.minute, ahead))}</b>\n{page_link(config)}"
 
 
-def _headline(plan: DayPlan, now_minute: int, name: str, ahead: bool) -> str:
-    """The bookings for the rest of the day in one line, worded like ``_booking_lines``: only what is booked is named."""
+def _headline(plan: DayPlan, now_minute: int, ahead: bool) -> str:
+    """The bookings for the rest of the day in one line, such as "Booked 11 AM to 5 PM". Only what is booked is named.
+
+    It starts with the news itself: no icon (the oval is booked most days, so
+    a red dot says nothing) and no park name (the chat is the park's own).
+    Each booking still to come is given whole, from its start to its end, even
+    one that is under way, like the line under the picture's timeline.
+    """
     day = "tomorrow" if ahead else "today"
     if plan.closed:
-        return f"⛔ {name} closed {day}"
+        return f"Closed {day}"
     if not plan.known:
-        return f"❔ No booking information for {name} {day}"
+        return f"No booking information {day}"
     sure = plan.confirmed
     if not plan.slots:
         if plan.label:
-            return f"⚠️ {name} may be closed {day} ({plan.label})"
-        return f"🟢 No bookings at {name} {day}" if sure else f"🟢 Usually no bookings at {name} on {plan.day:%A}s"
+            return f"May be closed {day} ({plan.label})"
+        return f"No bookings {day}" if sure else f"Usually no bookings on {plan.day:%A}s"
     remaining = [slot for slot in plan.slots if slot.end > now_minute]
     if not remaining:
-        return f"🟢 Today's bookings at {name} have finished" if sure else f"🟢 The usual booking time at {name} has passed"
-    booked = ", then ".join(f"until {clock(slot.end)}" if slot.start <= now_minute else span(slot) for slot in remaining)
-    when = f"{booked} tomorrow" if ahead else booked
-    return f"🔴 {name} booked {when}" if sure else f"🟠 {name} usually booked {when}"
+        return "No more bookings today" if sure else "Usually no more bookings today"
+    when = spans(remaining) + (" tomorrow" if ahead else "")
+    return f"Booked {when}" if sure else f"Usually booked {when}"
 
 
 def page_link(config: Config) -> str:
