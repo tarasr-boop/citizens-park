@@ -118,6 +118,10 @@ class FakeGh:
 
 ON_GITHUB = {"GITHUB_ACTIONS": "true", "GH_TOKEN": "ghs_example"}
 
+# How gh names the author of an issue the daily job opened, and of one a person opened.
+JOB = {"id": "BOT_kgDOAEaFiQ", "is_bot": True, "login": "app/github-actions", "name": ""}
+STRANGER = {"id": "MDQ6VXNlcjE=", "is_bot": False, "login": "someone", "name": "Someone"}
+
 
 class SyncTest(unittest.TestCase):
     def test_does_nothing_away_from_github(self):
@@ -138,14 +142,14 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(gh.did("close"), [])
 
     def test_does_not_open_the_same_issue_twice(self):
-        gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read"}])
+        gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read", "author": JOB}])
         done = sync([Alert("The council page cannot be read", "Details here.")], run=gh, environ=ON_GITHUB)
         self.assertEqual(done, [])
         self.assertEqual(gh.did("create"), [])
         self.assertEqual(gh.did("close"), [])
 
     def test_closes_an_issue_once_the_problem_has_gone(self):
-        gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read"}])
+        gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read", "author": JOB}])
         done = sync([], run=gh, environ=ON_GITHUB)
         self.assertEqual(done, ["closed issue: [watchdog] The council page cannot be read"])
         closed = gh.did("close")
@@ -153,12 +157,40 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(closed[0][3], "7")
 
     def test_leaves_other_issues_alone(self):
-        gh = FakeGh([{"number": 3, "title": "The page looks odd on my phone"}])
+        gh = FakeGh([{"number": 3, "title": "The page looks odd on my phone", "author": STRANGER}])
         self.assertEqual(sync([], run=gh, environ=ON_GITHUB), [])
         self.assertEqual(gh.did("close"), [])
 
+    def test_asks_gh_who_opened_each_issue(self):
+        gh = FakeGh()
+        sync([], run=gh, environ=ON_GITHUB)
+        listed = gh.did("list")[0]
+        self.assertIn("author", listed[listed.index("--json") + 1].split(","))
+
+    def test_an_issue_with_a_watchdog_title_from_someone_else_does_not_count(self):
+        # Anyone can open an issue in a public repository. One that copies a
+        # watchdog title must not stop the real issue (and its email) when the
+        # problem is real.
+        gh = FakeGh([{"number": 9, "title": "[watchdog] The council page cannot be read", "author": STRANGER}])
+        done = sync([Alert("The council page cannot be read", "Details here.")], run=gh, environ=ON_GITHUB)
+        self.assertEqual(done, ["opened issue: [watchdog] The council page cannot be read"])
+        self.assertEqual(gh.did("close"), [])
+
+    def test_never_closes_an_issue_someone_else_opened(self):
+        for author in (STRANGER, None, {"login": "github-actions-fan"}):
+            with self.subTest(author=author):
+                gh = FakeGh([{"number": 9, "title": "[watchdog] The council page cannot be read", "author": author}])
+                self.assertEqual(sync([], run=gh, environ=ON_GITHUB), [])
+                self.assertEqual(gh.did("close"), [])
+
+    def test_knows_the_job_by_every_name_github_gives_it(self):
+        for login in ("app/github-actions", "github-actions[bot]", "github-actions"):
+            with self.subTest(login=login):
+                gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read", "author": {"login": login}}])
+                self.assertEqual(sync([], run=gh, environ=ON_GITHUB), ["closed issue: [watchdog] The council page cannot be read"])
+
     def test_swaps_one_alert_for_another(self):
-        gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read"}])
+        gh = FakeGh([{"number": 7, "title": "[watchdog] The council page cannot be read", "author": JOB}])
         done = sync([Alert("The council page is out of date", "Details.")], run=gh, environ=ON_GITHUB)
         self.assertEqual(
             done,

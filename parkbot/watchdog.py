@@ -113,6 +113,20 @@ def _gh(arguments: list[str], run=subprocess.run) -> str:
     return result.stdout
 
 
+def _opened_by_the_job(item: dict) -> bool:
+    """Whether the daily job opened this issue itself.
+
+    The repository is public, so anyone can open an issue, and could give it a
+    watchdog title. Such an issue must not stand in for a real one (the owner
+    would not hear of the real problem), and the job must not close it either.
+    The job's own issues are opened as GitHub's Actions bot, which ``gh``
+    names "app/github-actions" (and GitHub's API "github-actions[bot]").
+    """
+    author = item.get("author")
+    login = str(author.get("login", "")) if isinstance(author, dict) else ""
+    return login.removeprefix("app/").removesuffix("[bot]") == "github-actions"
+
+
 def sync(current: list[Alert], run=subprocess.run, environ: dict[str, str] | None = None) -> list[str]:
     """Open an issue for each new alert and close the ones that no longer apply.
 
@@ -124,8 +138,12 @@ def sync(current: list[Alert], run=subprocess.run, environ: dict[str, str] | Non
         return []
     done: list[str] = []
     try:
-        listed = json.loads(_gh(["issue", "list", "--state", "open", "--limit", "100", "--json", "number,title"], run))
-        open_issues = {item["title"]: item["number"] for item in listed if str(item.get("title", "")).startswith(PREFIX)}
+        listed = json.loads(_gh(["issue", "list", "--state", "open", "--limit", "100", "--json", "number,title,author"], run))
+        open_issues = {
+            item["title"]: item["number"]
+            for item in listed
+            if str(item.get("title", "")).startswith(PREFIX) and _opened_by_the_job(item)
+        }
         wanted = {PREFIX + alert.title: alert for alert in current}
         for title, alert in wanted.items():
             if title not in open_issues:
