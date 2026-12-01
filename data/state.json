@@ -6,7 +6,7 @@
  "last_daily_post": "2026-11-21",
  "last_weekly_post": null,
  "telegram_error": "",
- "uncovered_since": "2026-12-01",
+ "uncovered_since": null,
  "weather_addresses": {
   "167.114.211.86": "2026-12-01",
   "51.81.167.44": "2026-12-01"
